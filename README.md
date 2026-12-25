@@ -26,11 +26,15 @@ Defense-in-depth cybersecurity toolkit with default-deny policies, ClamAV bounda
 
 ```mermaid
 flowchart LR
-    CLI["CLI / Policy Loader"] --> Schema["policy.schema.json Validator"]
-    Schema --> Link["link_guard"]
-    Schema --> Clam["malware_scan (clamd)"]
-    Schema --> Sandbox["Docker + seccomp Sandbox"]
-    Link --> Audit["Hash-Chained Audit Log"]
-    Clam --> Audit
-    Sandbox --> Audit
+    CLI["CLI / Entrypoint"] --> Loader["Policy Loader (YAML)"]
+    Schema["policy.schema.json"] -. validates .-> Loader
+    Loader -->|Valid| Link["link_guard (URL/IP/Punycode)"]
+    Link -->|Pass| Clam["malware_scan (clamd INSTREAM)"]
+    Link -->|Block| Audit["Hash-Chained Audit Log"]
+    Clam -->|FOUND| Quarantine["Quarantine Store + .meta"]
+    Quarantine --> Audit
+    Clam -->|Error + fail_closed| Audit
+    Clam -->|Clean| Sandbox["Docker + seccomp + Limits"]
+    Sandbox --> Monitor["Runtime Monitor / Kill Switch"]
+    Monitor --> Audit
 ```
