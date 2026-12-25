@@ -1,0 +1,15 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+schema_path = Path("policies/policy.schema.json")
+if schema_path.exists():
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    sandbox = schema.get("properties", {}).get("sandbox", {})
+    assert sandbox.get("additionalProperties") is False, "sandbox must set additionalProperties: false"
+PY
+
+PYTHONPATH=. pytest -q --rootdir "$PWD" tests

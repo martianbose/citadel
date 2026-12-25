@@ -8,7 +8,7 @@ import pytest
 
 from agent.audit_log import append_event, verify_chain
 from agent.monitor import create_docker_client, load_and_validate_policy
-from gates.malware_scan import handle_scan_file
+from agent.cli import handle_scan_file
 
 
 def test_schema_rejects_drifted_nested_sandbox_key(tmp_path: Path):
