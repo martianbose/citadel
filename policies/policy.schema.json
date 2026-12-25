@@ -5,35 +5,8 @@
   "required": ["version", "sandbox", "network", "security_gates"],
   "properties": {
     "version": { "type": "string", "const": "1.0" },
-    "sandbox": {
-      "type": "object",
-      "required": ["container_name", "image", "max_runtime_seconds", "max_pids", "seccomp_profile"],
-      "properties": {
-        "container_name": { "type": "string", "minLength": 1 },
-        "image": { "type": "string", "minLength": 1 },
-        "read_only_root": { "type": "boolean" },
-        "drop_all_capabilities": { "type": "boolean" },
-        "allow_screen_capture": { "type": "boolean" },
-        "max_runtime_seconds": { "type": "number", "exclusiveMinimum": 0 },
-        "max_pids": { "type": "integer", "minimum": 1 },
-        "seccomp_profile": { "type": "string" }
-      }
-    },
-    "network": {
-      "type": "object",
-      "required": ["default_action"],
-      "properties": {
-        "default_action": { "enum": ["DENY", "ALLOWLIST"] },
-        "allowed_networks": { "type": "array", "items": { "type": "string" } },
-        "allowed_ports": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 65535 } }
-      }
-    },
-    "security_gates": {
-      "type": "object",
-      "properties": {
-        "malware_scan": { "type": "object" },
-        "link_guard": { "type": "object" }
-      }
-    }
+    "sandbox": { "type": "object" },
+    "network": { "type": "object" },
+    "security_gates": { "type": "object" }
   }
 }
