@@ -1,4 +1,3 @@
-import json
 import socket
 import threading
 from pathlib import Path
@@ -6,7 +5,6 @@ from unittest.mock import patch
 
 import pytest
 
-from agent.audit_log import append_event, verify_chain
 from agent.monitor import create_docker_client, load_and_validate_policy
 from agent.cli import handle_scan_file
 
