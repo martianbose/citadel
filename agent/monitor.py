@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import time
@@ -10,33 +11,68 @@ import yaml
 from agent.audit_log import append_event
 
 DEFAULT_POLICY_PATH = Path("policies/default-deny.yaml")
+DEFAULT_SCHEMA_PATH = Path("policies/policy.schema.json")
 DEFAULT_LOG_PATH = Path("logs/audit.jsonl")
 
 
-def load_and_validate_policy(policy_path: Path = DEFAULT_POLICY_PATH) -> Dict[str, Any]:
-    with open(policy_path, "r", encoding="utf-8") as f:
-        policy = yaml.safe_load(f) or {}
+def validate_policy_schema(
+    policy: Dict[str, Any],
+    schema_path: Path = DEFAULT_SCHEMA_PATH,
+) -> None:
+    if schema_path.exists():
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        try:
+            import jsonschema  # type: ignore
+            jsonschema.validate(instance=policy, schema=schema)
+            return
+        except ImportError:
+            pass
+        required_top = schema.get("required") or []
+        for key in required_top:
+            if key not in policy:
+                raise ValueError(f"Policy missing required section: {key}")
+        expected_version = (schema.get("properties") or {}).get("version", {}).get("const")
+        if expected_version and policy.get("version") != expected_version:
+            raise ValueError(f"Policy version must be {expected_version}")
+
     sandbox = policy.get("sandbox") or {}
     network = policy.get("network") or {}
-    telemetry = policy.get("telemetry") or {}
     container_name = sandbox.get("container_name")
     if not container_name or not isinstance(container_name, str):
         raise ValueError("Policy missing valid sandbox.container_name")
     max_runtime = sandbox.get("max_runtime_seconds", 1800)
-    if not isinstance(max_runtime, (int, float)) or max_runtime <= 0:
+    if not isinstance(max_runtime, (int, float)) or isinstance(max_runtime, bool) or max_runtime <= 0:
         raise ValueError("Policy sandbox.max_runtime_seconds must be positive")
+    max_pids = sandbox.get("max_pids", 64)
+    if not isinstance(max_pids, int) or isinstance(max_pids, bool) or max_pids < 1:
+        raise ValueError("Policy sandbox.max_pids must be >= 1")
     default_action = network.get("default_action", "DENY")
     if default_action not in {"DENY", "ALLOWLIST"}:
         raise ValueError("Policy network.default_action must be DENY or ALLOWLIST")
+
+
+def load_and_validate_policy(
+    policy_path: Path = DEFAULT_POLICY_PATH,
+    schema_path: Path = DEFAULT_SCHEMA_PATH,
+) -> Dict[str, Any]:
+    with open(policy_path, "r", encoding="utf-8") as f:
+        policy = yaml.safe_load(f) or {}
+    if not isinstance(policy, dict):
+        raise ValueError("Policy root must be a mapping")
+    validate_policy_schema(policy, schema_path=schema_path)
+
+    sandbox = policy.get("sandbox") or {}
+    network = policy.get("network") or {}
+    telemetry = policy.get("telemetry") or {}
     return {
         "sandbox": {
-            "container_name": container_name,
-            "max_runtime_seconds": float(max_runtime),
+            "container_name": sandbox["container_name"],
+            "max_runtime_seconds": float(sandbox.get("max_runtime_seconds", 1800)),
             "max_pids": int(sandbox.get("max_pids", 64)),
             "seccomp_profile": str(sandbox.get("seccomp_profile", "sandbox/seccomp-profile.json")),
         },
         "network": {
-            "default_action": default_action,
+            "default_action": network.get("default_action", "DENY"),
             "allowed_networks": list(network.get("allowed_networks") or ["none"]),
         },
         "telemetry": {
