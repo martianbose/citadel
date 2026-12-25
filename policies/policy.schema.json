@@ -2,38 +2,87 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Citadel Default-Deny Policy",
   "type": "object",
-  "required": ["version", "sandbox", "network", "security_gates"],
+  "required": [
+    "version",
+    "sandbox",
+    "network",
+    "security_gates"
+  ],
   "additionalProperties": true,
   "properties": {
-    "version": { "type": "string", "const": "1.0" },
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
     "sandbox": {
       "type": "object",
-      "required": ["container_name", "image", "max_runtime_seconds", "max_pids", "seccomp_profile"],
+      "required": [
+        "container_name",
+        "image",
+        "max_runtime_seconds",
+        "max_pids",
+        "seccomp_profile"
+      ],
       "additionalProperties": false,
       "properties": {
-        "container_name": { "type": "string", "minLength": 1 },
-        "image": { "type": "string", "minLength": 1 },
-        "read_only_root": { "type": "boolean" },
-        "drop_all_capabilities": { "type": "boolean" },
-        "allow_screen_capture": { "type": "boolean" },
-        "max_runtime_seconds": { "type": "number", "exclusiveMinimum": 0 },
-        "max_pids": { "type": "integer", "minimum": 1 },
-        "seccomp_profile": { "type": "string", "minLength": 1 }
+        "container_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1
+        },
+        "read_only_root": {
+          "type": "boolean"
+        },
+        "drop_all_capabilities": {
+          "type": "boolean"
+        },
+        "allow_screen_capture": {
+          "type": "boolean"
+        },
+        "max_runtime_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_pids": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seccomp_profile": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "network": {
       "type": "object",
-      "required": ["default_action"],
+      "required": [
+        "default_action"
+      ],
       "additionalProperties": false,
       "properties": {
-        "default_action": { "enum": ["DENY", "ALLOWLIST"] },
+        "default_action": {
+          "enum": [
+            "DENY",
+            "ALLOWLIST"
+          ]
+        },
         "allowed_networks": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "allowed_ports": {
           "type": "array",
-          "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
         }
       }
     },
@@ -45,22 +94,51 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "enabled": { "type": "boolean" },
-            "engine": { "type": "string", "minLength": 1 },
-            "clamd_host": { "type": "string", "minLength": 1 },
-            "clamd_port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-            "fail_closed": { "type": "boolean" },
-            "on_detection": { "type": "string", "minLength": 1 },
-            "quarantine_dir": { "type": "string", "minLength": 1 }
+            "enabled": {
+              "type": "boolean"
+            },
+            "engine": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clamd_host": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clamd_port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "fail_closed": {
+              "type": "boolean"
+            },
+            "on_detection": {
+              "type": "string",
+              "minLength": 1
+            },
+            "quarantine_dir": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "link_guard": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "enabled": { "type": "boolean" },
-            "risk_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
-            "on_detection": { "type": "string", "minLength": 1 }
+            "enabled": {
+              "type": "boolean"
+            },
+            "risk_threshold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "on_detection": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       }
@@ -69,15 +147,23 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "inspect_stats": { "type": "boolean" },
-        "flow_check_cmd": { "type": "string", "minLength": 1 }
+        "inspect_stats": {
+          "type": "boolean"
+        },
+        "flow_check_cmd": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "logging": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "audit_log_path": { "type": "string", "minLength": 1 }
+        "audit_log_path": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     }
   }
