@@ -7,8 +7,8 @@ from unittest.mock import patch
 import pytest
 
 from agent.audit_log import append_event, verify_chain
-from agent.cli import handle_scan_file, load_gate_policy
 from agent.monitor import create_docker_client, load_and_validate_policy
+from gates.malware_scan import handle_scan_file
 
 
 def test_schema_rejects_drifted_nested_sandbox_key(tmp_path: Path):
@@ -40,22 +40,22 @@ def test_e2e_eicar_against_local_clamd_stub(tmp_path: Path):
     port = srv.getsockname()[1]
 
     def serve_once() -> None:
-    conn, _ = srv.accept()
-    with conn:
-        buf = bytearray()
-        while True:
-            chunk = conn.recv(4096)
-            if not chunk:
-                break
-            buf.extend(chunk)
-            if b"\x00\x00\x00\x00" in buf:
-                break
-        conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
-        try:
-            conn.shutdown(socket.SHUT_WR)
-        except OSError:
-            pass
-    srv.close()
+        conn, _ = srv.accept()
+        with conn:
+            buf = bytearray()
+            while True:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                buf.extend(chunk)
+                if b"\x00\x00\x00\x00" in buf:
+                    break
+            conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
+            try:
+                conn.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+        srv.close()
 
     t = threading.Thread(target=serve_once, daemon=True)
     t.start()
@@ -95,6 +95,6 @@ def test_docker_client_respects_timeout_arg():
     with patch("agent.monitor.docker.from_env") as from_env:
         client = from_env.return_value
         client.ping.return_value = True
-        got = create_docker_client(timeout=4.5)
-        assert got is client
-        from_env.assert_called_once_with(timeout=4.5)
+        created = create_docker_client(timeout=7)
+        assert created is client
+        from_env.assert_called_once_with(timeout=7)
