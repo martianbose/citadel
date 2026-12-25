@@ -1,5 +1,7 @@
+import json
 from pathlib import Path
 import pytest
+
 import agent.monitor as monitor_mod
 
 
@@ -10,32 +12,32 @@ def test_fallback_schema_rejects_nested_sandbox_key(
 
     schema_path = tmp_path / "policy.schema.json"
     schema_path.write_text(
-        """
-        {
-          "type": "object",
-          "required": ["version", "sandbox", "network"],
-          "additionalProperties": false,
-          "properties": {
-            "version": {"const": "1.0"},
-            "sandbox": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "container_name": {"type": "string"},
-                "max_runtime_seconds": {"type": "number"},
-                "max_pids": {"type": "integer"}
-              }
-            },
-            "network": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "default_action": {"type": "string"}
-              }
+        json.dumps(
+            {
+                "type": "object",
+                "required": ["version", "sandbox", "network"],
+                "additionalProperties": False,
+                "properties": {
+                    "version": {"const": "1.0"},
+                    "sandbox": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {
+                            "container_name": {"type": "string"},
+                            "max_runtime_seconds": {"type": "number"},
+                            "max_pids": {"type": "integer"},
+                        },
+                    },
+                    "network": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {
+                            "default_action": {"type": "string"},
+                        },
+                    },
+                },
             }
-          }
-        }
-        """,
+        ),
         encoding="utf-8",
     )
 
