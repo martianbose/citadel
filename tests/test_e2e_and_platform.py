@@ -43,6 +43,8 @@ def test_e2e_eicar_against_local_clamd_stub(tmp_path: Path):
     srv.settimeout(0.2)
     stop_event = threading.Event()
     srv.settimeout(0.2)
+    stop_event = threading.Event()
+    srv.settimeout(0.2)
     def serve_once() -> None:
         import struct
         try:
@@ -109,6 +111,7 @@ def test_e2e_eicar_against_local_clamd_stub(tmp_path: Path):
     }
 
     exit_code = handle_scan_file(sample, gate_policy, audit_log_path=audit_log)
+    stop_event.set()
     stop_event.set()
     stop_event.set()
     t.join(timeout=2.0)
