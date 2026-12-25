@@ -1,0 +1,30 @@
+version: "1.0"
+sandbox:
+  container_name: "citadel-session"
+  image: "citadel-sandbox:latest"
+  read_only_root: true
+  drop_all_capabilities: true
+  allow_screen_capture: false
+  max_runtime_seconds: 1800
+  max_pids: 64
+  seccomp_profile: "sandbox/seccomp-profile.json"
+network:
+  default_action: "DENY"
+  allowed_networks: ["none"]
+  allowed_ports: [443]
+security_gates:
+  malware_scan:
+    enabled: true
+    engine: "clamav"
+    clamd_host: "127.0.0.1"
+    clamd_port: 3310
+    fail_closed: true
+    on_detection: "QUARANTINE"
+    quarantine_dir: "quarantine"
+  link_guard:
+    enabled: true
+    risk_threshold: 0.65
+    block_ip_literals: true
+    block_punycode: true
+    safe_browsing_enabled: false
+    on_unsafe: "BLOCK_AND_LOG"

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+logs/
+quarantine/
+*.log
+*.quarantine
+*.meta
+venv/
+.pytest_cache/
