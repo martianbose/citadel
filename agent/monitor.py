@@ -39,6 +39,21 @@ def validate_policy_schema(
         expected_version = (schema.get("properties") or {}).get("version", {}).get("const")
         if expected_version and policy.get("version") != expected_version:
             raise ValueError(f"Policy version must be {expected_version}")
+        props = schema.get("properties") or {}
+        if schema.get("additionalProperties") is False:
+            extra_top = set(policy.keys()) - set(props.keys())
+            if extra_top:
+                raise ValueError(f"Policy schema validation failed: unexpected keys {sorted(extra_top)}")
+        for section, spec in props.items():
+            if isinstance(spec, dict) and spec.get("additionalProperties") is False:
+                val = policy.get(section)
+                if isinstance(val, dict):
+                    allowed = set((spec.get("properties") or {}).keys())
+                    extra = set(val.keys()) - allowed
+                    if extra:
+                        raise ValueError(
+                            f"Policy schema validation failed: unexpected keys in {section}: {sorted(extra)}"
+                        )
 
     sandbox = policy.get("sandbox") or {}
     network = policy.get("network") or {}
