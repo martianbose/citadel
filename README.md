@@ -38,3 +38,9 @@ flowchart LR
     Sandbox --> Monitor["Runtime Monitor / Kill Switch"]
     Monitor --> Audit
 ```
+
+## Runtime Support & Scanner Verification
+
+- **Supported Python runtime floor:** Python `3.12` (minimum tested in CI), with `3.14` verified in the CI matrix and local development.
+- **Stubbed protocol tests (default CI):** `tests/test_e2e_and_platform.py` and `tests/test_audit_and_hardening.py` validate `zINSTREAM` chunk framing, NUL-delimited responses, fail-closed error handling (`exit_code == 3`), and quarantine/audit-chain behavior against a local TCP stub—no external `clamd` binary required.
+- **Live `clamd` daemon verification (optional):** Real signature-database loading and daemon socket behavior are opt-in via `workflow_dispatch` (`run_live_clamd: true`) or a local `clamav-daemon` instance on `127.0.0.1:3310`, keeping default PR/push runs fast and offline-safe.
