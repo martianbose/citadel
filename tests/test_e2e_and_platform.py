@@ -40,56 +40,56 @@ def test_e2e_eicar_against_local_clamd_stub(tmp_path: Path):
     srv.settimeout(2.0)
     port = srv.getsockname()[1]
 
-        def serve_once() -> None:
-            conn = None
-            try:
-                conn, _ = srv.accept()
-                conn.settimeout(2.0)
-                buf = bytearray()
+    def serve_once() -> None:
+        conn = None
+        try:
+            conn, _ = srv.accept()
+            conn.settimeout(2.0)
+            buf = bytearray()
 
-                def recv_until_nul() -> bytes:
-                    while b"\0" not in buf:
-                        part = conn.recv(4096)
-                        if not part:
-                            out = bytes(buf)
-                            buf.clear()
-                            return out
-                        buf.extend(part)
-                    idx = buf.index(b"\0") + 1
-                    out = bytes(buf[:idx])
-                    del buf[:idx]
-                    return out
+            def recv_until_nul() -> bytes:
+                while b"\0" not in buf:
+                    part = conn.recv(4096)
+                    if not part:
+                        out = bytes(buf)
+                        buf.clear()
+                        return out
+                    buf.extend(part)
+                idx = buf.index(b"\0") + 1
+                out = bytes(buf[:idx])
+                del buf[:idx]
+                return out
 
-                def recv_exact(n: int) -> bytes:
-                    while len(buf) < n:
-                        part = conn.recv(max(4096, n - len(buf)))
-                        if not part:
-                            break
-                        buf.extend(part)
-                    out = bytes(buf[:n])
-                    del buf[:n]
-                    return out
+            def recv_exact(n: int) -> bytes:
+                while len(buf) < n:
+                    part = conn.recv(max(4096, n - len(buf)))
+                    if not part:
+                        break
+                    buf.extend(part)
+                out = bytes(buf[:n])
+                del buf[:n]
+                return out
 
-                cmd = recv_until_nul()
-                if cmd.startswith((b"zINSTREAM", b"INSTREAM")):
-                    while True:
-                        hdr = recv_exact(4)
-                        if len(hdr) < 4:
-                            break
-                        (size,) = struct.unpack("!I", hdr)
-                        if size == 0:
-                            break
-                        recv_exact(size)
-                conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
-            except OSError:
-                pass
-            finally:
-                for sock in (conn, srv):
-                    if sock is not None:
-                        try:
-                            sock.close()
-                        except OSError:
-                            pass
+            cmd = recv_until_nul()
+            if cmd.startswith((b"zINSTREAM", b"INSTREAM")):
+                while True:
+                    hdr = recv_exact(4)
+                    if len(hdr) < 4:
+                        break
+                    (size,) = struct.unpack("!I", hdr)
+                    if size == 0:
+                        break
+                    recv_exact(size)
+            conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
+        except OSError:
+            pass
+        finally:
+            for sock in (conn, srv):
+                if sock is not None:
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
 
     t = threading.Thread(target=serve_once, daemon=True)
     t.start()
