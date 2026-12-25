@@ -39,38 +39,54 @@ def test_e2e_eicar_against_local_clamd_stub(tmp_path: Path):
     srv.listen(1)
     port = srv.getsockname()[1]
 
+    stop_event = threading.Event()
+    srv.settimeout(0.2)
     def serve_once() -> None:
         import struct
-        conn, _ = srv.accept()
-        with conn:
-            conn.settimeout(2.0)
+        try:
+            while not stop_event.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except TimeoutError:
+                    continue
+                except OSError:
+                    break
+                with conn:
+                    conn.settimeout(2.0)
+                    try:
+                        cmd = conn.recv(16)
+                        if cmd.startswith(b"PING") or cmd.startswith(b"nPING"):
+                            conn.sendall(b"PONG\n")
+                            continue
+                        while True:
+                            hdr = b""
+                            while len(hdr) < 4:
+                                part = conn.recv(4 - len(hdr))
+                                if not part:
+                                    break
+                                hdr += part
+                            if len(hdr) < 4:
+                                break
+                            (size,) = struct.unpack("!I", hdr)
+                            if size == 0:
+                                break
+                            rem = size
+                            while rem > 0:
+                                part = conn.recv(min(4096, rem))
+                                if not part:
+                                    break
+                                rem -= len(part)
+                        conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
+                        conn.shutdown(socket.SHUT_WR)
+                        while conn.recv(4096):
+                            pass
+                    except OSError:
+                        pass
+        finally:
             try:
-                cmd = conn.recv(16)
-                while True:
-                    hdr = b""
-                    while len(hdr) < 4:
-                        part = conn.recv(4 - len(hdr))
-                        if not part:
-                            break
-                        hdr += part
-                    if len(hdr) < 4:
-                        break
-                    (size,) = struct.unpack("!I", hdr)
-                    if size == 0:
-                        break
-                    rem = size
-                    while rem > 0:
-                        part = conn.recv(min(4096, rem))
-                        if not part:
-                            break
-                        rem -= len(part)
-                conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
-                conn.shutdown(socket.SHUT_WR)
-                while conn.recv(4096):
-                    pass
+                srv.close()
             except OSError:
                 pass
-    srv.close()
 
     t = threading.Thread(target=serve_once, daemon=True)
     t.start()
@@ -91,6 +107,7 @@ def test_e2e_eicar_against_local_clamd_stub(tmp_path: Path):
     }
 
     exit_code = handle_scan_file(sample, gate_policy, audit_log_path=audit_log)
+    stop_event.set()
     t.join(timeout=2.0)
 
     assert exit_code == 2
