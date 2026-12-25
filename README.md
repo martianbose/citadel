@@ -21,3 +21,16 @@ Defense-in-depth cybersecurity toolkit with default-deny policies, ClamAV bounda
 
 ## Tests
 - PYTHONPATH=. pytest -v tests
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    CLI["CLI / Policy Loader"] --> Schema["policy.schema.json Validator"]
+    Schema --> Link["link_guard"]
+    Schema --> Clam["malware_scan (clamd)"]
+    Schema --> Sandbox["Docker + seccomp Sandbox"]
+    Link --> Audit["Hash-Chained Audit Log"]
+    Clam --> Audit
+    Sandbox --> Audit
+```
