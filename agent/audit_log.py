@@ -1,3 +1,4 @@
+import fcntl
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -23,16 +24,34 @@ def _last_hash(log_path: Path) -> str:
     return json.loads(lines[-1])["hash"] if lines else GENESIS_HASH
 
 
-def append_event(event: str, log_path: Path = Path("logs/audit.jsonl"), meta: Optional[Dict] = None) -> Dict:
+def append_event(
+    event: str,
+    log_path: Path = Path("logs/audit.jsonl"),
+    meta: Optional[Dict] = None,
+) -> Dict:
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = log_path.parent / f".{log_path.name}.lock"
     meta = meta or {}
-    prev_hash = _last_hash(log_path)
-    ts = datetime.now(timezone.utc).isoformat()
-    entry_hash = _compute_entry_hash(prev_hash, ts, event, meta)
-    record = {"ts": ts, "event": event, "meta": meta, "prev": prev_hash, "hash": entry_hash}
-    with open(log_path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(record, sort_keys=True) + "\n")
-    return record
+
+    with open(lock_path, "a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            prev_hash = _last_hash(log_path)
+            ts = datetime.now(timezone.utc).isoformat()
+            entry_hash = _compute_entry_hash(prev_hash, ts, event, meta)
+            record = {
+                "ts": ts,
+                "event": event,
+                "meta": meta,
+                "prev": prev_hash,
+                "hash": entry_hash,
+            }
+            with open(log_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record, sort_keys=True) + "\n")
+                f.flush()
+            return record
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 def verify_chain(log_path: Path = Path("logs/audit.jsonl")) -> Tuple[bool, List[str]]:
@@ -48,7 +67,12 @@ def verify_chain(log_path: Path = Path("logs/audit.jsonl")) -> Tuple[bool, List[
             continue
         if rec.get("prev") != expected_prev:
             errors.append(f"Line {line_no}: broken prev-hash link")
-        recomputed = _compute_entry_hash(rec.get("prev", ""), rec.get("ts", ""), rec.get("event", ""), rec.get("meta", {}))
+        recomputed = _compute_entry_hash(
+            rec.get("prev", ""),
+            rec.get("ts", ""),
+            rec.get("event", ""),
+            rec.get("meta", {}),
+        )
         if rec.get("hash") != recomputed:
             errors.append(f"Line {line_no}: hash mismatch")
         expected_prev = rec.get("hash", "")

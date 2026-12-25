@@ -1,4 +1,5 @@
 import hashlib
+import re
 import shutil
 import socket
 from dataclasses import dataclass
@@ -13,12 +14,28 @@ class ScanResult:
     sha256: str
 
 
+_FOUND_RE = re.compile(r"^(?:stream:\s*)?(.+?)\s+FOUND$", re.IGNORECASE)
+_OK_RE = re.compile(r"^(?:stream:\s*)?OK$", re.IGNORECASE)
+
+
 def compute_sha256(file_path: Path) -> str:
     h = hashlib.sha256()
     with open(file_path, "rb") as f:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def parse_clamd_response(response: str) -> tuple[str, Optional[str]]:
+    cleaned = response.replace("\x00", "").strip()
+    if not cleaned:
+        return "ERROR", "empty clamd response"
+    found_match = _FOUND_RE.match(cleaned)
+    if found_match:
+        return "INFECTED", found_match.group(1).strip()
+    if _OK_RE.match(cleaned):
+        return "CLEAN", None
+    return "ERROR", cleaned
 
 
 def scan_file_clamd(
@@ -30,6 +47,7 @@ def scan_file_clamd(
     digest = compute_sha256(file_path)
     try:
         with socket.create_connection((host, port), timeout=timeout) as sock:
+            sock.settimeout(timeout)
             sock.sendall(b"zINSTREAM\0")
             with open(file_path, "rb") as f:
                 while True:
@@ -44,14 +62,14 @@ def scan_file_clamd(
                 if not data:
                     break
                 chunks.append(data)
-            response = b"".join(chunks).decode("utf-8", errors="replace").strip()
+            response = b"".join(chunks).decode("utf-8", errors="replace")
 
-        if "FOUND" in response:
-            sig = response.split(":", 1)[1].replace("FOUND", "").strip() if ":" in response else response
-            return ScanResult(verdict="INFECTED", signature=sig, sha256=digest)
-        if "OK" in response:
+        verdict, detail = parse_clamd_response(response)
+        if verdict == "CLEAN":
             return ScanResult(verdict="CLEAN", signature=None, sha256=digest)
-        return ScanResult(verdict="ERROR", signature=response, sha256=digest)
+        if verdict == "INFECTED":
+            return ScanResult(verdict="INFECTED", signature=detail, sha256=digest)
+        return ScanResult(verdict="ERROR", signature=detail, sha256=digest)
     except OSError as exc:
         return ScanResult(verdict="ERROR", signature=str(exc), sha256=digest)
 

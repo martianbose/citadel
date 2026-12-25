@@ -5,7 +5,7 @@ from typing import Any, Dict
 
 import yaml
 
-from agent.audit_log import append_event
+from agent.audit_log import append_event, verify_chain
 from agent.scanner import quarantine_file, scan_file_clamd
 from agent.url_guard import evaluate_url
 
@@ -111,6 +111,15 @@ def handle_check_url(
     return 0
 
 
+def handle_verify_log(log_path: Path) -> int:
+    ok, errors = verify_chain(log_path)
+    if ok:
+        print(f"[PASS] AUDIT_CHAIN_VALID | {log_path}")
+        return 0
+    print(f"[FAIL] AUDIT_CHAIN_INVALID | {log_path} | {'; '.join(errors)}")
+    return 5
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="citadel", description="Citadel boundary gate CLI.")
     parser.add_argument("--policy", type=Path, default=DEFAULT_POLICY)
@@ -119,6 +128,8 @@ def main(argv=None) -> int:
     scan_cmd.add_argument("path", type=Path)
     url_cmd = sub.add_parser("check-url")
     url_cmd.add_argument("url", type=str)
+    verify_cmd = sub.add_parser("verify-log")
+    verify_cmd.add_argument("--log", type=Path, default=None)
     args = parser.parse_args(argv)
     policy_data = load_policy_data(args.policy)
     policy = policy_data.get("security_gates") or {}
@@ -131,6 +142,9 @@ def main(argv=None) -> int:
         return handle_scan_file(args.path, policy, audit_log_path=audit_log_path)
     if args.command == "check-url":
         return handle_check_url(args.url, policy, audit_log_path=audit_log_path)
+    if args.command == "verify-log":
+        target_log = args.log if args.log is not None else audit_log_path
+        return handle_verify_log(target_log)
     return 1
 
 

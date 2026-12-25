@@ -127,14 +127,25 @@ def enforce_kill_switch(container: Any, reason: str, log_path: Path = DEFAULT_LO
         append_event(f"Termination error: {exc}", log_path)
 
 
+def create_docker_client(timeout: float = 10.0) -> docker.DockerClient:
+    try:
+        client = docker.from_env(timeout=timeout)
+        client.ping()
+        return client
+    except Exception as exc:
+        raise RuntimeError(f"Docker daemon unavailable: {exc}") from exc
+
+
 def monitor(policy_path: Path = DEFAULT_POLICY_PATH, poll_interval: float = 2.0) -> None:
     policy = load_and_validate_policy(policy_path)
     container_name = policy["sandbox"]["container_name"]
-    client = docker.from_env()
+    client: Optional[docker.DockerClient] = None
     start_times: Dict[str, float] = {}
     append_event(f"Citadel Monitor started for '{container_name}'.")
     while True:
         try:
+            if client is None:
+                client = create_docker_client()
             container = client.containers.get(container_name)
             now = time.time()
             start = start_times.setdefault(container.id, now)
@@ -144,6 +155,9 @@ def monitor(policy_path: Path = DEFAULT_POLICY_PATH, poll_interval: float = 2.0)
                 start_times.pop(container.id, None)
         except docker.errors.NotFound:
             pass
+        except RuntimeError as exc:
+            client = None
+            append_event(f"Docker connection error: {exc}")
         except Exception as exc:
             append_event(f"Monitor error: {exc}")
         time.sleep(poll_interval)
