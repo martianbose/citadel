@@ -8,6 +8,11 @@ from typing import Any, Callable, Dict, List, Optional
 import docker
 import yaml
 
+try:
+    import jsonschema  # type: ignore
+except ImportError:  # pragma: no cover
+    jsonschema = None
+
 from agent.audit_log import append_event
 
 DEFAULT_POLICY_PATH = Path("policies/default-deny.yaml")
@@ -21,12 +26,12 @@ def validate_policy_schema(
 ) -> None:
     if schema_path.exists():
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        try:
-            import jsonschema  # type: ignore
-            jsonschema.validate(instance=policy, schema=schema)
-            return
-        except ImportError:
-            pass
+        if jsonschema is not None:
+            try:
+                jsonschema.validate(instance=policy, schema=schema)
+                return
+            except jsonschema.ValidationError as exc:
+                raise ValueError(f"Policy schema validation failed: {exc.message}") from exc
         required_top = schema.get("required") or []
         for key in required_top:
             if key not in policy:

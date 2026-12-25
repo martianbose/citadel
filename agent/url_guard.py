@@ -57,6 +57,9 @@ def evaluate_url(
     if not host:
         reasons.append("missing_host")
         score += 0.5
+        if not scheme or "://" not in cleaned:
+            reasons.append("malformed_url_syntax")
+            score += 0.25
     else:
         if _is_ip_host(host):
             reasons.append("ip_literal_host")
