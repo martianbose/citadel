@@ -138,6 +138,19 @@
             "on_detection": {
               "type": "string",
               "minLength": 1
+            },
+            "block_ip_literals": {
+              "type": "boolean"
+            },
+            "block_punycode": {
+              "type": "boolean"
+            },
+            "safe_browsing_enabled": {
+              "type": "boolean"
+            },
+            "on_unsafe": {
+              "type": "string",
+              "minLength": 1
             }
           }
         }
