@@ -40,22 +40,37 @@ def test_e2e_eicar_against_local_clamd_stub(tmp_path: Path):
     port = srv.getsockname()[1]
 
     def serve_once() -> None:
+        import struct
         conn, _ = srv.accept()
         with conn:
-            buf = bytearray()
-            while True:
-                chunk = conn.recv(4096)
-                if not chunk:
-                    break
-                buf.extend(chunk)
-                if b"\x00\x00\x00\x00" in buf:
-                    break
-            conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
+            conn.settimeout(2.0)
             try:
+                cmd = conn.recv(16)
+                while True:
+                    hdr = b""
+                    while len(hdr) < 4:
+                        part = conn.recv(4 - len(hdr))
+                        if not part:
+                            break
+                        hdr += part
+                    if len(hdr) < 4:
+                        break
+                    (size,) = struct.unpack("!I", hdr)
+                    if size == 0:
+                        break
+                    rem = size
+                    while rem > 0:
+                        part = conn.recv(min(4096, rem))
+                        if not part:
+                            break
+                        rem -= len(part)
+                conn.sendall(b"stream: Eicar-Test-Signature FOUND\0")
                 conn.shutdown(socket.SHUT_WR)
+                while conn.recv(4096):
+                    pass
             except OSError:
                 pass
-        srv.close()
+    srv.close()
 
     t = threading.Thread(target=serve_once, daemon=True)
     t.start()
