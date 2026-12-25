@@ -1,0 +1,17 @@
+services:
+  clamav:
+    image: clamav/clamav:stable
+    container_name: citadel-clamav
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3310:3310"
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    volumes:
+      - clamav-db:/var/lib/clamav
+
+volumes:
+  clamav-db:

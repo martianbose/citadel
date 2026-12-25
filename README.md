@@ -7,3 +7,6 @@ Defense-in-depth cybersecurity toolkit with default-deny policies, ClamAV bounda
 - ./sandbox/run-sandbox.sh
 - python -m agent.monitor
 - python -m agent.cli check-url "https://example.com"
+
+## Tests
+- PYTHONPATH=. pytest -v tests
